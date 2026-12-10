@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMART Learning — K–11 (v1.0 Baseline)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      background-color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    .lbpsb-header-gradient {
+      background: linear-gradient(135deg, #131d47 0%, #182c61 52%, #0e5a56 100%);
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo } = React;
+
+    // 1. QEP Grades & Cycles (K through Secondary V / Grade 11)
+    const QEP_GRADES = [
+      { id: "K", label: "Kindergarten (Preschool)", cycle: "Preschool Education", order: 0 },
+      { id: "G1", label: "Grade 1 (Elementary Cycle 1 / Year 1)", cycle: "Elementary Cycle 1, Year 1", order: 1 },
+      { id: "G2", label: "Grade 2 (Elementary Cycle 1 / Year 2)", cycle: "Elementary Cycle 1, Year 2", order: 2 },
+      { id: "G3", label: "Grade 3 (Elementary Cycle 2 / Year 1)", cycle: "Elementary Cycle 2, Year 1", order: 3 },
+      { id: "G4", label: "Grade 4 (Elementary Cycle 2 / Year 2)", cycle: "Elementary Cycle 2, Year 2", order: 4 },
+      { id: "G5", label: "Grade 5 (Elementary Cycle 3 / Year 1)", cycle: "Elementary Cycle 3, Year 1", order: 5 },
+      { id: "G6", label: "Grade 6 (Elementary Cycle 3 / Year 2)", cycle: "Elementary Cycle 3, Year 2", order: 6 },
+      { id: "S1", label: "Secondary I / Grade 7 (Cycle 1 / Year 1)", cycle: "Secondary Cycle 1, Year 1", order: 7 },
+      { id: "S2", label: "Secondary II / Grade 8 (Cycle 1 / Year 2)", cycle: "Secondary Cycle 1, Year 2", order: 8 },
+      { id: "S3", label: "Secondary III / Grade 9 (Cycle 2 / Year 1)", cycle: "Secondary Cycle 2, Year 1", order: 9 },
+      { id: "S4", label: "Secondary IV / Grade 10 (Cycle 2 / Year 2)", cycle: "Secondary Cycle 2, Year 2", order: 10 },
+      { id: "S5", label: "Secondary V / Grade 11 (Cycle 2 / Year 3)", cycle: "Secondary Cycle 2, Year 3", order: 11 }
+    ];
+
+    // 2. QEP Subjects (Phase 1 locked on Mathematics, structured for expansion)
+    const QEP_SUBJECTS = [
+      { id: "math", label: "Mathematics (Mathématiques)", active: true },
+      { id: "ela", label: "English Language Arts (Phase 2)", active: false },
+      { id: "fsl", label: "Français, langue seconde (Phase 2)", active: false },
+      { id: "sci", label: "Science and Technology (Phase 2)", active: false },
+      { id: "hist", label: "History & Citizenship / Geography (Phase 2)", active: false }
+    ];
+
+    // 3. Quebec Ministry of Education Progression of Learning (POL) — Mathematics Topics by Grade Band
+    const MATH_TOPICS_BY_BAND = {
+      K: [
+        {
+          id: "k-count",
+          label: "Arithmetic: Counting, Quantity & Number Sense (0–10)",
+          emaDomain: "Counting & Cardinality",
+          polItems: [
+            "Recite number sequence forward (1 to 10) and count sets of objects using one-to-one correspondence",
+            "Associate number words and numerals (0–10) with concrete quantities",
+            "Compare collections using terms: more than, fewer than, as many as"
+          ]
+        },
+        {
+          id: "k-spatial",
+          label: "Geometry & Spatial Sense: Position & Plane Figures",
+          emaDomain: "Spatial Reasoning",
+          polItems: [
+            "Locate objects in space (in, on, under, beside, in front of, behind)",
+            "Identify and sort basic 2D shapes (circle, square, triangle, rectangle)"
+          ]
+        }
+      ],
+      ELEM_C1: [
+        {
+          id: "c1-natnum",
+          label: "Arithmetic: Natural Numbers & Place Value (0–100 / 0–1,000)",
+          emaDomain: "Number Sense & Base-Ten",
+          polItems: [
+            "Count forward and backward by 1s, 2s, 5s, and 10s up to 100 (Yr 1) / 1,000 (Yr 2)",
+            "Represent, read, and write natural numbers using concrete base-ten materials",
+            "Compose and decompose numbers into tens and ones (Yr 1) and hundreds, tens, ones (Yr 2)",
+            "Compare and order natural numbers using <, >, and = symbols"
+          ]
+        },
+        {
+          id: "c1-ops",
+          label: "Arithmetic: Additive Reasoning (Addition & Subtraction)",
+          emaDomain: "Additive Reasoning",
+          polItems: [
+            "Model addition and subtraction situations using concrete objects and number lines",
+            "Develop automated recall of basic addition facts (up to 10 + 10) and related subtraction facts",
+            "Determine the missing term in an equation (e.g., 8 + ? = 13)"
+          ]
+        },
+        {
+          id: "c1-geom-meas",
+          label: "Geometry & Measurement: Standard/Non-Standard Units & Time",
+          emaDomain: "Measurement & Geometry",
+          polItems: [
+            "Estimate and measure lengths using unconventional units (Yr 1) and cm/m (Yr 2)",
+            "Identify plane figures and 3D solids (prism, pyramid, sphere, cylinder, cone)",
+            "Read time to the hour and half-hour; identify days, months, and seasons"
+          ]
+        }
+      ],
+      ELEM_C2: [
+        {
+          id: "c2-natnum",
+          label: "Arithmetic: Natural Numbers & Place Value (up to 10,000 / 100,000)",
+          emaDomain: "Base-Ten & Magnitude",
+          polItems: [
+            "Read, write, and represent natural numbers up to 10,000 (Yr 1) / 100,000 (Yr 2)",
+            "Identify the place value of each digit in a multi-digit number",
+            "Round natural numbers to a given place value (nearest ten, hundred, thousand)"
+          ]
+        },
+        {
+          id: "c2-frac",
+          label: "Arithmetic: Fractions & Decimals (Cycle 2 Progression)",
+          emaDomain: "Rational Numbers & Quantity",
+          polItems: [
+            "Represent a fraction in a variety of ways using concrete or visual models (part of a whole / collection)",
+            "Identify numerator and denominator and compare unit fractions (e.g., 1/2, 1/3, 1/4, 1/10)",
+            "Read, write, and represent decimals up to hundredths (tenths in Yr 1, hundredths in Yr 2)",
+            "Associate common fractions with decimal equivalents (e.g., 1/2 = 0.5, 1/4 = 0.25)"
+          ]
+        },
+        {
+          id: "c2-mult",
+          label: "Arithmetic: Multiplication & Division Processes",
+          emaDomain: "Multiplicative & Additive Reasoning",
+          polItems: [
+            "Model multiplication (repeated addition, arrays, Cartesian product) and division (sharing, grouping)",
+            "Build memory of multiplication facts (0 × 0 to 10 × 10) and corresponding division facts",
+            "Apply conventional algorithms for addition and subtraction of 4-digit numbers"
+          ]
+        }
+      ],
+      ELEM_C3: [
+        {
+          id: "c3-frac-dec",
+          label: "Arithmetic: Fractions, Decimals & Percentages (up to Thousandths)",
+          emaDomain: "Rational Numbers & Equivalence",
+          polItems: [
+            "Verify equivalence of two fractions and reduce fractions to simplest form",
+            "Order fractions with like or unlike denominators (where one is a multiple of the other)",
+            "Add and subtract fractions when the denominator of one is a multiple of the other",
+            "Read, write, and operate on decimals up to thousandths; express percentages as fractions/decimals"
+          ]
+        },
+        {
+          id: "c3-ops",
+          label: "Arithmetic: Multi-Digit Operations, Exponents & Order of Operations",
+          emaDomain: "Operations & Number Sense",
+          polItems: [
+            "Multiply a 3-digit natural number by a 2-digit natural number using conventional processes",
+            "Divide a 4-digit natural number by a 2-digit natural number (expressing remainder as fraction/decimal)",
+            "Apply order of operations (parentheses, exponents, multiplication/division, addition/subtraction)"
+          ]
+        },
+        {
+          id: "c3-geom-meas",
+          label: "Geometry & Measurement: Area, Perimeter, Volume & Angles",
+          emaDomain: "Spatial & Measurement",
+          polItems: [
+            "Calculate perimeter and area of rectangles, triangles, and composite figures",
+            "Estimate and measure angles in degrees using a protractor; classify acute, right, obtuse angles",
+            "Convert metric units of length, mass, and capacity (mm, cm, dm, m, km)"
+          ]
+        }
+      ],
+      SEC_C1: [
+        {
+          id: "s1-prop",
+          label: "Arithmetic & Algebra: Proportional Reasoning, Ratios & Rates",
+          emaDomain: "Proportional & Multiplicative Reasoning",
+          polItems: [
+            "Represent and compare ratios and rates in real-world contexts (unit price, speed, scale)",
+            "Recognize direct and inverse proportional situations from tables, graphs, and rules",
+            "Solve proportional equations using unit-rate, scale-factor, or cross-multiplication strategies",
+            "Calculate percentages of numbers and determine original values after tax/discount"
+          ]
+        },
+        {
+          id: "s1-int-alg",
+          label: "Arithmetic & Algebra: Integers & First-Degree Equations",
+          emaDomain: "Number Systems & Algebraic Thinking",
+          polItems: [
+            "Compare, order, and perform the four operations on positive and negative integers",
+            "Translate word situations into algebraic expressions and solve 1-step/2-step linear equations",
+            "Plot ordered pairs across all four quadrants of the Cartesian plane"
+          ]
+        }
+      ],
+      SEC_C2: [
+        {
+          id: "s2-func",
+          label: "Algebra & Functions: Linear, Quadratic & Exponential Relations",
+          emaDomain: "Algebraic Modeling",
+          polItems: [
+            "Model linear functions f(x) = ax + b using tables of values, graphs, and algebraic rules",
+            "Solve systems of two first-degree equations in two variables (graphically and algebraically)",
+            "Analyze properties of functions: domain, range, rate of change, intercepts, and intervals"
+          ]
+        },
+        {
+          id: "s2-geom-trig",
+          label: "Geometry & Trigonometry: Pythagorean Theorem, Similar Figures & Trig Ratios",
+          emaDomain: "Spatial & Metric Geometry",
+          polItems: [
+            "Apply the Pythagorean theorem to find unknown side lengths in right triangles",
+            "Calculate lateral/total area and volume of prisms, cylinders, pyramids, cones, and spheres",
+            "Use trigonometric ratios (sin, cos, tan) to solve right-triangle measurement problems"
+          ]
+        }
+      ]
+    };
+
+    function getTopicsForGrade(gradeId) {
+      if (gradeId === "K") return MATH_TOPICS_BY_BAND.K;
+      if (gradeId === "G1" || gradeId === "G2") return MATH_TOPICS_BY_BAND.ELEM_C1;
+      if (gradeId === "G3" || gradeId === "G4") return MATH_TOPICS_BY_BAND.ELEM_C2;
+      if (gradeId === "G5" || gradeId === "G6") return MATH_TOPICS_BY_BAND.ELEM_C3;
+      if (gradeId === "S1" || gradeId === "S2") return MATH_TOPICS_BY_BAND.SEC_C1;
+      return MATH_TOPICS_BY_BAND.SEC_C2;
+    }
+
+    // 4. Quebec Inclusive Education Network (IENQ / IES) Centers of Excellence
+    const CENTERS_OF_EXCELLENCE = {
+      CEASD: {
+        code: "CEASD",
+        name: "Centre of Excellence for Autism Spectrum Disorder",
+        board: "LBPSB Host",
+        url: "https://coeasd.lbpsb.qc.ca/",
+        strategies: [
+          "Provide predictable visual schedules, first-then boards, and explicit task-completion criteria.",
+          "Reduce sensory/language clutter on worksheets; pair abstract math symbols with concrete manipulatives.",
+          "Offer structured transitions and clear check-in routines between instructional chunks."
+        ]
+      },
+      CEBM: {
+        code: "CEBM",
+        name: "Centre of Excellence for Behaviour Management",
+        board: "RSB Host",
+        url: "https://www.cebm.ca/",
+        strategies: [
+          "Prioritize co-regulation, relationship-safe adult posture, and proactive sensory/movement breaks.",
+          "Break assignments into low-frustration micro-steps to build momentum before introducing novel concepts.",
+          "Offer non-stigmatizing choice in task order or workspace setup."
+        ]
+      },
+      COESLD: {
+        code: "COESLD",
+        name: "Centre of Excellence for Speech and Language Development",
+        board: "EMSB Host",
+        url: "https://coesld.ca/",
+        strategies: [
+          "Pre-teach tier-2 and tier-3 mathematical vocabulary with visual glossaries and bilingual cognates.",
+          "Simplify multi-clause word problems into short, numbered syntactic steps.",
+          "Allow multimodal demonstration of understanding (pointing, modeling, graphic organizers) over heavy verbal output."
+        ]
+      },
+      COEPIM: {
+        code: "COEPIM",
+        name: "Centre of Excellence for the Physically, Intellectually and Multi-Challenged",
+        board: "EMSB Host",
+        url: "https://coepim.ca/",
+        strategies: [
+          "Focus on functional numeracy, errorless learning scaffolds, and repeated distributed practice.",
+          "Provide adapted physical/digital manipulatives, enlarged print, or assistive switch/stylus access.",
+          "Anchor abstract goals to concrete daily-living routines (time, money, measurement)."
+        ]
+      },
+      ALDI_ISN: {
+        code: "ALDI / ISN",
+        name: "Advancing Learning in Differentiation and Inclusion (ALDI) & Inclusive Schools Network",
+        board: "LEARN / SWLSB / RSB",
+        url: "https://blogs.learnquebec.ca/aldi/",
+        strategies: [
+          "Apply Universal Design for Learning (UDL) entry points: concrete → representational → abstract (CRA).",
+          "Use graphic organizers, worked examples, and chunked checklists to offload working memory.",
+          "Provide extended time, reference sheets (multiplication charts, step-by-step guides), and reduced item volume."
+        ]
+      },
+      IENQ: {
+        code: "IES / IENQ",
+        name: "Inclusive Education Services (English School Boards of Quebec)",
+        board: "Provincial Network",
+        url: "https://iesquebec.ca/",
+        strategies: [
+          "Collaborate with school resource team and specialized consultants for sensory, medical, or second-language accommodations.",
+          "Ensure visual/auditory accessibility (high contrast, preferential seating, captioned/visual instructions)."
+        ]
+      }
+    };
+
+    // 5. All 16 Identified Needs mapped to Centers of Excellence
+    const IDENTIFIED_NEEDS_LIST = [
+      { id: "acad_math", label: "Academic - Mathematics", centerKey: "ALDI_ISN" },
+      { id: "acad_french", label: "Academic - French", centerKey: "ALDI_ISN" },
+      { id: "acad_read", label: "Academic - Reading", centerKey: "ALDI_ISN" },
+      { id: "acad_write", label: "Academic - Writing", centerKey: "ALDI_ISN" },
+      { id: "asd", label: "Autism Spectrum Disorder", centerKey: "CEASD" },
+      { id: "behav", label: "Behaviour/Emotional Regulation", centerKey: "CEBM" },
+      { id: "exec", label: "Executive Functioning", centerKey: "ALDI_ISN" },
+      { id: "lang_exp", label: "Language: Expressive Communication", centerKey: "COESLD" },
+      { id: "lang_rec", label: "Language: Receptive Communication", centerKey: "COESLD" },
+      { id: "medical", label: "Medical or Organic Disorder", centerKey: "IENQ" },
+      { id: "mild_id", label: "Mild intellectual impairment", centerKey: "COEPIM" },
+      { id: "mod_sev_id", label: "Moderate to severe intellectual impairment", centerKey: "COEPIM" },
+      { id: "sll", label: "Second Language Learner (French and/or English)", centerKey: "IENQ" },
+      { id: "motor", label: "Severe Motor Impairment", centerKey: "COEPIM" },
+      { id: "hearing", label: "Hearing Impairment", centerKey: "IENQ" },
+      { id: "vision", label: "Visual Impairment", centerKey: "IENQ" }
+    ];
+
+    // 6. Carleton University Early Math Assessment @ School (EMA) Screener Data
+    const EMA_SCREENERS = {
+      K: {
+        label: "Kindergarten EMA Screener",
+        achievedLevel: "Preschool / Kindergarten Readiness",
+        qepCycleLabel: "Preschool / Early Elementary Cycle 1 Entry",
+        topics: [
+          "Verbal Counting (Forward Sequence 1–20)",
+          "Numeral Identification (0–10)",
+          "Counting Objects & Cardinality",
+          "Non-Symbolic Magnitude Comparison (Dot Arrays)",
+          "Symbolic Number Comparison (0–10)",
+          "2D Shape & Spatial Position Recognition"
+        ],
+        nextPolSkills: "Number sequences to 20, one-to-one correspondence, comparing small collections, and composing numbers up to 10."
+      },
+      G1: {
+        label: "Grade 1 EMA Screener",
+        achievedLevel: "Elementary Cycle 1, Year 1 (Grade 1)",
+        qepCycleLabel: "Elementary Cycle 1, Year 1 (Grade 1)",
+        topics: [
+          "Verbal Counting & Skip Counting (2s, 5s, 10s to 100)",
+          "Numeral Identification & Writing (0–100)",
+          "Symbolic Magnitude Comparison (Two-Digit Numbers)",
+          "Number Line Estimation (0–20 & 0–100)",
+          "Base-Ten Grouping (Tens & Ones)",
+          "Single-Digit Addition & Subtraction Facts",
+          "Simple Additive Word Problems"
+        ],
+        nextPolSkills: "Place value up to 100, mental addition/subtraction within 20, missing-addend equations, and skip counting."
+      },
+      G2: {
+        label: "Grade 2 EMA Screener",
+        achievedLevel: "Elementary Cycle 1, Year 2 (Grade 2)",
+        qepCycleLabel: "Elementary Cycle 1, Year 2 (Grade 2)",
+        topics: [
+          "Three-Digit Numeral Identification & Ordering (0–1,000)",
+          "Base-Ten Decomposition (Hundreds, Tens, Ones)",
+          "Number Line Estimation (0–1,000)",
+          "Two-Digit Addition & Subtraction (with/without regrouping)",
+          "Multi-Step Additive Reasoning Word Problems",
+          "Early Equal Grouping & Repeated Addition"
+        ],
+        nextPolSkills: "Numbers up to 1,000, multi-digit addition/subtraction strategies, intro to multiplication arrays, and unit fractions."
+      },
+      G3: {
+        label: "Grade 3 EMA Screener",
+        achievedLevel: "Elementary Cycle 2, Year 1 (Grade 3)",
+        qepCycleLabel: "Elementary Cycle 2, Year 1 (Grade 3)",
+        topics: [
+          "Four-Digit Place Value & Rounding (0–10,000)",
+          "Number Sense & Counting (Multi-Digit Sequences)",
+          "Additive Reasoning & Multi-Digit Operations",
+          "Base-Ten Concepts & Regrouping Fluency",
+          "Unit Fractions & Visual Part-Whole Representations",
+          "Multiplication & Division Fact Foundations (0–10)"
+        ],
+        nextPolSkills: "Additive thinking, visual representation of fractions/decimals, multiplication/division processes, and addition/subtraction within 10,000."
+      }
+    };
+
+    const WORKING_LEVEL_OPTIONS = [
+      "Preschool / Kindergarten Readiness",
+      "Elementary Cycle 1, Year 1 (Grade 1)",
+      "Elementary Cycle 1, Year 2 (Grade 2)",
+      "Elementary Cycle 2, Year 1 (Grade 3)",
+      "Elementary Cycle 2, Year 2 (Grade 4)",
+      "Elementary Cycle 3, Year 1 (Grade 5)",
+      "Elementary Cycle 3, Year 2 (Grade 6)",
+      "Secondary Cycle 1 (Grades 7–8)"
+    ];
+
+    // 7. Loi 25 Non-Identifying Data Guardrail (PII Scanner)
+    function detectPII(text) {
+      if (!text || !text.trim()) return [];
+      const flags = [];
+
+      // Potential Proper Names (Two capitalized words not at start of common pedagogical phrases)
+      const ignoredPhrases = new Set([
+        "Autism Spectrum", "Elementary Cycle", "Secondary Cycle", "Progression Of",
+        "Visual Cues", "Base Ten", "Fraction Strips", "IEP Goals", "CASP Program"
+      ]);
+      const nameMatches = text.match(/\b[A-Z][a-z]{1,15}\s+[A-Z][a-z]{1,15}\b/g) || [];
+      nameMatches.forEach((m) => {
+        if (!ignoredPhrases.has(m)) {
+          flags.push({ type: "Possible Full Name", match: m });
+        }
+      });
+
+      // Dates of Birth / Specific Dates (YYYY-MM-DD, DD/MM/YYYY, Month DD YYYY)
+      const dateMatches = text.match(/\b(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4})\b/gi) || [];
+      dateMatches.forEach((m) => flags.push({ type: "Specific Date / DOB", match: m }));
+
+      // Permanent Code / Student ID (7+ digits or Quebec Permanent Code pattern XXXX00000000)
+      const idMatches = text.match(/\b([A-Z]{4}\d{6,8}|\d{7,10})\b/g) || [];
+      idMatches.forEach((m) => flags.push({ type: "Student ID / Permanent Code", match: m }));
+
+      // Email or Phone
+      const contactMatches = text.match(/([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b)/g) || [];
+      contactMatches.forEach((m) => flags.push({ type: "Contact Info", match: m }));
+
+      return flags;
+    }
+
+    function App() {
+      // Section 1 State
+      const [gradeId, setGradeId] = useState("S1");
+      const [isCasp, setIsCasp] = useState(true);
+      const [caspLevel, setCaspLevel] = useState("CASP 2");
+      const [subjectId, setSubjectId] = useState("math");
+      const [selectedTopicId, setSelectedTopicId] = useState("s1-prop");
+      const [contextNotes, setContextNotes] = useState(
+        "Student benefits from concrete manipulatives (fraction strips, base-ten blocks). Requires frequent visual cues, chunked task instructions, and regular sensory/movement breaks. Working on basic proportional and fraction representations."
+      );
+      const [showPolDrawer, setShowPolDrawer] = useState(true);
+
+      // Section 2 State
+      const [selectedNeeds, setSelectedNeeds] = useState([
+        "asd",
+        "exec",
+        "lang_exp"
+      ]);
+
+      // Section 3 State
+      const [emaGrade, setEmaGrade] = useState("G3");
+      const [selectedEmaTopics, setSelectedEmaTopics] = useState([
+        "Number Sense & Counting (Multi-Digit Sequences)",
+        "Additive Reasoning & Multi-Digit Operations",
+        "Base-Ten Concepts & Regrouping Fluency"
+      ]);
+      const [emaDropdownOpen, setEmaDropdownOpen] = useState(false);
+      const [manualOverride, setManualOverride] = useState("");
+      const [syncFlash, setSyncFlash] = useState(false);
+
+      // Derived Grade & Topics
+      const currentGrade = useMemo(
+        () => QEP_GRADES.find((g) => g.id === gradeId) || QEP_GRADES[0],
+        [gradeId]
+      );
+
+      const availableTopics = useMemo(() => getTopicsForGrade(gradeId), [gradeId]);
+
+      const currentTopic = useMemo(() => {
+        return (
+          availableTopics.find((t) => t.id === selectedTopicId) || availableTopics[0]
+        );
+      }, [availableTopics, selectedTopicId]);
+
+      const handleGradeChange = (newGradeId) => {
+        setGradeId(newGradeId);
+        const nextTopics = getTopicsForGrade(newGradeId);
+        if (nextTopics.length > 0) {
+          setSelectedTopicId(nextTopics[0].id);
+        }
+      };
+
+      // Derived PII Guardrail Alerts
+      const piiFlags = useMemo(() => detectPII(contextNotes), [contextNotes]);
+
+      const handleAutoAnonymize = () => {
+        let cleaned = contextNotes;
+        piiFlags.forEach((f) => {
+          const replacement =
+            f.type === "Possible Full Name"
+              ? "[STUDENT]"
+              : f.type === "Specific Date / DOB"
+              ? "[DATE]"
+              : "[REDACTED_ID]";
+          cleaned = cleaned.replace(f.match, replacement);
+        });
+        setContextNotes(cleaned);
+      };
+
+      const handleTestPii = () => {
+        setContextNotes(
+          "Student Liam Tremblay (DOB: 2013-04-12, ID: 2048192) benefits from concrete manipulatives, visual cues, and chunked task instructions."
+        );
+      };
+
+      // Derived Centers of Excellence
+      const toggleNeed = (needId) => {
+        setSelectedNeeds((prev) =>
+          prev.includes(needId)
+            ? prev.filter((id) => id !== needId)
+            : [...prev, needId]
+        );
+      };
+
+      const activeCenters = useMemo(() => {
+        const keys = new Set();
+        selectedNeeds.forEach((nId) => {
+          const found = IDENTIFIED_NEEDS_LIST.find((item) => item.id === nId);
+          if (found) keys.add(found.centerKey);
+        });
+        return Array.from(keys).map((k) => CENTERS_OF_EXCELLENCE[k]);
+      }, [selectedNeeds]);
+
+      // Derived EMA Screener Conclusion (Assumption #3: Highest screener level achieved)
+      const currentScreener = EMA_SCREENERS[emaGrade] || EMA_SCREENERS.G3;
+
+      const handleEmaGradeChange = (newEmaGrade) => {
+        setEmaGrade(newEmaGrade);
+        const screener = EMA_SCREENERS[newEmaGrade];
+        setSelectedEmaTopics(screener ? screener.topics.slice(0, 3) : []);
+      };
+
+      const toggleEmaTopic = (topicStr) => {
+        setSelectedEmaTopics((prev) =>
+          prev.includes(topicStr)
+            ? prev.filter((t) => t !== topicStr)
+            : [...prev, topicStr]
+        );
+      };
+
+      const computedWorkingLevel = useMemo(() => {
+        if (selectedEmaTopics.length === 0) {
+          const orderMap = { K: "K", G1: "K", G2: "G1", G3: "G2" };
+          const fallbackKey = orderMap[emaGrade] || "K";
+          return EMA_SCREENERS[fallbackKey].qepCycleLabel;
+        }
+        return currentScreener.qepCycleLabel;
+      }, [emaGrade, selectedEmaTopics, currentScreener]);
+
+      const effectiveWorkingLevel = manualOverride || computedWorkingLevel;
+
+      const handleSyncScreeners = () => {
+        setManualOverride("");
+        setSyncFlash(true);
+        setTimeout(() => setSyncFlash(false), 1200);
+      };
+
+      const handleResetAll = () => {
+        setGradeId("K");
+        setIsCasp(false);
+        setCaspLevel("CASP 1");
+        setSubjectId("math");
+        setSelectedTopicId("k-count");
+        setContextNotes("");
+        setSelectedNeeds([]);
+        setEmaGrade("K");
+        setSelectedEmaTopics([]);
+        setManualOverride("");
+      };
+
+      return (
+        <div className="min-h-screen pb-12 text-slate-800">
+          {/* Top LBPSB / QEP Gradient Header */}
+          <header className="lbpsb-header-gradient text-white shadow-md">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                <span className="px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase rounded-full bg-white/15 border border-white/25">
+                  LBPSB Alignment
+                </span>
+                <span className="px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase rounded-full bg-white/15 border border-white/25">
+                  QEP Grades K–11
+                </span>
+                <span className="px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase rounded-full bg-white/15 border border-white/25">
+                  Inclusive Education & IEP
+                </span>
+                <span className="px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100">
+                  Loi 25 Privacy Compliant (Non-Identifying)
+                </span>
+                <span className="ml-auto px-2.5 py-0.5 text-[11px] font-mono rounded bg-black/25 border border-white/15 text-slate-200">
+                  v1.0.0 Baseline
+                </span>
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                SMART Learning — K–11
+              </h1>
+              <p className="text-sm sm:text-base text-slate-200 mt-1">
+                Student-centred Modified Academic Resources Tool • Quebec Education Program (QEP) Planning Assistant
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 mt-4">
+                <button
+                  onClick={handleSyncScreeners}
+                  className="px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white/15 hover:bg-white/25 border border-white/30 transition shadow-sm"
+                >
+                  {syncFlash ? "✓ Levels Synced from Screener" : "Sync Levels from Screeners"}
+                </button>
+                <button
+                  onClick={handleResetAll}
+                  className="px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-white/10 hover:bg-white/20 border border-white/25 transition"
+                >
+                  Reset All
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Main Two-Column Workspace */}
+          <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              
+              {/* LEFT COLUMN: Gathers Non-Identifying Student Information (7 cols) */}
+              <div className="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-6">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900">
+                      1. Student Profile & QEP Context (Non-Identifying)
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Configure grade/cycle, CASP status, QEP Progression of Learning target, and screener levels.
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 text-xs font-bold rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                    {currentGrade.id}
+                  </span>
+                </div>
+
+                {/* SECTION A: Learner Profile & QEP Context */}
+                <section className="space-y-4">
+                  <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700">
+                    Learner Profile & QEP Context
+                  </h3>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* K-11 Grade / QEP Cycle */}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        K–11 Grade / QEP Cycle
+                      </label>
+                      <select
+                        value={gradeId}
+                        onChange={(e) => handleGradeChange(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+                      >
+                        {QEP_GRADES.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Following CASP Program? */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-xs font-semibold text-slate-700">
+                          Following CASP Program?
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setIsCasp(!isCasp)}
+                          className={`relative inline-flex h-5 w-10 items-center rounded-full transition-colors ${
+                            isCasp ? "bg-indigo-600" : "bg-slate-300"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                              isCasp ? "translate-x-5" : "translate-x-1"
+                            }`}
+                          />
+                        </button>
+                        <span className="text-xs font-bold text-slate-700">
+                          {isCasp ? "Yes" : "No"}
+                        </span>
+                      </div>
+
+                      {isCasp ? (
+                        <div className="mt-1.5 space-y-1 bg-slate-50 p-2 rounded-lg border border-slate-200">
+                          <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="caspType"
+                              value="CASP 1"
+                              checked={caspLevel === "CASP 1"}
+                              onChange={(e) => setCaspLevel(e.target.value)}
+                              className="text-indigo-600 focus:ring-indigo-500"
+                            />
+                            <span>CASP 1 (Competency-Based / Autonomy)</span>
+                          </label>
+                          <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                            <input
+                              type="radio"
+                              name="caspType"
+                              value="CASP 2"
+                              checked={caspLevel === "CASP 2"}
+                              onChange={(e) => setCaspLevel(e.target.value)}
+                              className="text-indigo-600 focus:ring-indigo-500"
+                            />
+                            <span>CASP 2 (Functional / Participation)</span>
+                          </label>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-500 mt-1.5">
+                          Standard QEP Subject Program (Adaptation or Modification)
+                        </p>
+                      )}
+                    </div>
+
+                    {/* QEP Subject Area */}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        QEP Subject Area
+                      </label>
+                      <select
+                        value={subjectId}
+                        onChange={(e) => setSubjectId(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+                      >
+                        {QEP_SUBJECTS.map((s) => (
+                          <option key={s.id} value={s.id} disabled={!s.active}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Target Topic (Linked to Subject & Grade) */}
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Target Topic (Linked to Subject & Grade)
+                      </label>
+                      <select
+                        value={currentTopic?.id || ""}
+                        onChange={(e) => setSelectedTopicId(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-600 focus:outline-none focus:ring-1 focus:ring-indigo-600"
+                      >
+                        {availableTopics.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Official QEP Progression of Learning (POL) Checkpoints Box */}
+                  {currentTopic && (
+                    <div className="rounded-xl bg-indigo-50/70 border border-indigo-200/80 p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-indigo-900">
+                          Quebec Ministry Progression of Learning (POL) — {currentGrade.cycle}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowPolDrawer(!showPolDrawer)}
+                          className="text-[11px] font-semibold text-indigo-700 hover:underline"
+                        >
+                          {showPolDrawer ? "Hide POL Items" : "Show POL Items"}
+                        </button>
+                      </div>
+                      {showPolDrawer && (
+                        <ul className="mt-2 space-y-1 text-xs text-slate-700 list-disc pl-4">
+                          {currentTopic.polItems.map((item, idx) => (
+                            <li key={idx}>{item}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Classroom / IEP Context Notes + Loi 25 PII Guardrail */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-semibold text-slate-700">
+                        Classroom / IEP Context Notes (Do NOT enter student names, DOB, or IDs)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleTestPii}
+                        className="text-[11px] font-medium text-slate-500 hover:text-indigo-600 underline"
+                      >
+                        Demo PII Guardrail
+                      </button>
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={contextNotes}
+                      onChange={(e) => setContextNotes(e.target.value)}
+                      placeholder="Optional accommodations, sensory cues, language supports, or non-identifying classroom notes..."
+                      className={`w-full rounded-lg border px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-1 ${
+                        piiFlags.length > 0
+                          ? "border-amber-500 bg-amber-50/40 focus:border-amber-600 focus:ring-amber-500"
+                          : "border-slate-300 bg-white focus:border-indigo-600 focus:ring-indigo-600"
+                      }`}
+                    />
+
+                    {/* Loi 25 Flagging Alert */}
+                    {piiFlags.length > 0 && (
+                      <div className="mt-2 rounded-lg bg-amber-50 border border-amber-300 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="text-xs text-amber-900">
+                          <span className="font-bold">⚠️ Loi 25 Privacy Warning:</span> Potential identifying info detected (
+                          {piiFlags.map((f) => `${f.type}: "${f.match}"`).join(", ")}). Remove personal identifiers before generating.
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleAutoAnonymize}
+                          className="shrink-0 px-3 py-1.5 text-xs font-bold rounded-md bg-amber-600 text-white hover:bg-amber-700 transition"
+                        >
+                          Auto-Anonymize
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                <hr className="border-slate-100" />
+
+                {/* SECTION B: Identified Needs & Quebec Centers of Excellence */}
+                <section className="space-y-3">
+                  <div>
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700">
+                      Identified Needs
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Select all applicable needs. Automatically links to Quebec’s Inclusive Education Network (IENQ) Centers of Excellence.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {IDENTIFIED_NEEDS_LIST.map((need) => {
+                      const checked = selectedNeeds.includes(need.id);
+                      const center = CENTERS_OF_EXCELLENCE[need.centerKey];
+                      return (
+                        <label
+                          key={need.id}
+                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer transition ${
+                            checked
+                              ? "bg-indigo-50/80 border-indigo-300 text-slate-900 font-medium"
+                              : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleNeed(need.id)}
+                              className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                            />
+                            <span>{need.label}</span>
+                          </span>
+                          {checked && (
+                            <span className="shrink-0 px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-100 text-indigo-800">
+                              {center.code}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  {/* Active Centers of Excellence Advice & Resource Links */}
+                  {activeCenters.length > 0 && (
+                    <div className="mt-3 space-y-2.5">
+                      <div className="text-xs font-bold text-slate-700">
+                        Active Quebec Center of Excellence Recommendations ({activeCenters.length}):
+                      </div>
+                      {activeCenters.map((center) => (
+                        <div
+                          key={center.code}
+                          className="rounded-xl bg-teal-50/60 border border-teal-200/80 p-3 text-xs space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold text-teal-950">
+                              {center.name} ({center.code})
+                            </span>
+                            <a
+                              href={center.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:text-teal-900 underline"
+                            >
+                              Visit Resource Portal ↗
+                            </a>
+                          </div>
+                          <ul className="list-disc pl-4 space-y-0.5 text-slate-700">
+                            {center.strategies.map((strat, idx) => (
+                              <li key={idx}>{strat}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <hr className="border-slate-100" />
+
+                {/* SECTION C: Screener Results & Working Levels */}
+                <section className="space-y-4">
+                  <div>
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700">
+                      Screener Results & Working Levels
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Adapts to selected topic ({currentTopic?.emaDomain}). Screener selections link automatically to working levels; manual overrides are preserved.
+                    </p>
+                  </div>
+
+                  {/* Box 1: EMA & Mathematics Working Level */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-slate-800">
+                        Box 1: EMA & Mathematics Working Level (Carleton University Early Math Assessment @ School)
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {/* Screener Grade Selector */}
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          What is the most recent grade-level EMA Screener you administered?
+                        </label>
+                        <select
+                          value={emaGrade}
+                          onChange={(e) => handleEmaGradeChange(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-600 focus:outline-none"
+                        >
+                          {Object.entries(EMA_SCREENERS).map(([key, val]) => (
+                            <option key={key} value={key}>
+                              {val.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Multi-Select Topics Achieved on Selected EMA Screener */}
+                      <div className="relative">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          EMA Topics Demonstrated / Achieved ({selectedEmaTopics.length} selected)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setEmaDropdownOpen(!emaDropdownOpen)}
+                          className="w-full flex items-center justify-between rounded-lg border border-slate-300 bg-white px-3 py-2 text-left text-sm text-slate-800 hover:border-indigo-500"
+                        >
+                          <span className="truncate">
+                            {selectedEmaTopics.length > 0
+                              ? selectedEmaTopics.join(", ")
+                              : "Select demonstrated EMA topics..."}
+                          </span>
+                          <span className="ml-2 text-xs text-slate-500">▼</span>
+                        </button>
+
+                        {emaDropdownOpen && (
+                          <div className="absolute z-20 mt-1 w-full rounded-lg border border-slate-300 bg-white shadow-lg p-2 space-y-1 max-h-56 overflow-y-auto">
+                            {currentScreener.topics.map((topicItem) => {
+                              const isChecked = selectedEmaTopics.includes(topicItem);
+                              return (
+                                <label
+                                  key={topicItem}
+                                  className="flex items-start gap-2 p-1.5 rounded hover:bg-slate-50 text-xs cursor-pointer"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => toggleEmaTopic(topicItem)}
+                                    className="mt-0.5 rounded border-slate-300 text-indigo-600"
+                                  />
+                                  <span className="text-slate-700">{topicItem}</span>
+                                </label>
+                              );
+                            })}
+                            <div className="pt-1 border-t border-slate-100 text-right">
+                              <button
+                                type="button"
+                                onClick={() => setEmaDropdownOpen(false)}
+                                className="
